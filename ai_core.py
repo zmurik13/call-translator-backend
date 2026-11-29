@@ -139,6 +139,37 @@ async def web_translate_and_fix(raw_text, source_lang, target_lang):
 	print(f"✅ [WEB OUT] Перевод: {translated}")
 	return translated
 
+async def connect_deepgram_live(source_lang: str = "ru"):
+	"""Opens a live WebSocket streaming connection to Deepgram Nova-3."""
+	if not DEEPGRAM_API_KEY:
+		print("[Deepgram Live] Error: DEEPGRAM_API_KEY is missing.")
+		return None
+
+	# Nova-3 supports multilingual/RU/LT; interim_results=true keeps stream responsive
+	url = (
+		f"wss://api.deepgram.com/v1/listen"
+		f"?model=nova-3"
+		f"&language={source_lang}"
+		f"&smart_format=true"
+		f"&interim_results=true"
+		f"&endpointing=300"
+	)
+	headers = {
+		"Authorization": f"Token {DEEPGRAM_API_KEY}"
+	}
+
+	try:
+		# websockets >= 14 uses additional_headers; fallback for older versions
+		try:
+			ws = await websockets.connect(url, additional_headers=headers, open_timeout=10)
+		except TypeError:
+			ws = await websockets.connect(url, extra_headers=headers, open_timeout=10)
+
+		print(f"[Deepgram Live] Connected successfully (lang={source_lang})")
+		return ws
+	except Exception as e:
+		print(f"[Deepgram Live] Connection failed: {e}")
+		return None
 
 async def generate_speech(text, target_lang):
 	"""Генерирует MP3 поток через Edge-TTS."""
